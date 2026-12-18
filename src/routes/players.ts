@@ -1,42 +1,30 @@
-import { Router } from "express";
-import { playerStore } from "../store/playerStore";
-import { syncPlayers } from "../workers/syncWorker";
+import { Router, Request, Response } from 'express';
+import { playerStore } from '../store/playerStore';
 
 export const playersRouter = Router();
 
-playersRouter.get("/", (_request, response) => {
-  response.json(playerStore.getAll());
+playersRouter.get('/', (_req: Request, res: Response) => {
+  res.json(playerStore.getAll());
 });
 
-playersRouter.get("/:id", (request, response) => {
-  const id = Number(request.params.id);
+playersRouter.post('/', (req: Request, res: Response) => {
+  const { userId, username } = req.body;
 
-  if (!Number.isInteger(id)) {
-    response.status(400).json({ error: "Invalid player ID" });
-    return;
+  if (!userId || !username) {
+    return res.status(400).json({ error: 'userId y username son obligatorios' });
   }
 
-  const player = playerStore.getById(id);
-  if (!player) {
-    response.status(404).json({ error: "Player not found" });
-    return;
-  }
-
-  response.json(player);
+  const player = playerStore.add(Number(userId), String(username));
+  res.status(201).json(player);
 });
 
-playersRouter.post("/sync", async (request, response, next) => {
-  const userIds = request.body?.userIds;
+playersRouter.delete('/:userId', (req: Request, res: Response) => {
+  const userId = Number(req.params.userId);
+  const removed = playerStore.remove(userId);
 
-  if (!Array.isArray(userIds) || !userIds.every((id) => Number.isInteger(id))) {
-    response.status(400).json({ error: "userIds must be an array of integers" });
-    return;
+  if (!removed) {
+    return res.status(404).json({ error: 'Jugador no encontrado' });
   }
 
-  try {
-    await syncPlayers(userIds);
-    response.json({ synced: userIds.length });
-  } catch (error) {
-    next(error);
-  }
+  res.status(204).send();
 });
